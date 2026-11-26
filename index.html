@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KodonKripto — Biyokimyasal DNA Veri Depolama & Dizileme Hata Kurtarma Stüdyosu</title>
+  <meta name="description" content="Homopolimer-yok dönen üçlü DNA veri depolama kodeği, GC dengeleme denetçisi, XOR Fountain parite kurtarma ve Illumina/Nanopore hata kanalı simülatörü.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Sticky Scientific Instrument Header -->
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <rect x="1.5" y="1.5" width="33" height="33" rx="8" fill="#0F172A" stroke="#1D4ED8" stroke-width="1.5"/>
+            <path d="M10 9C14 13 22 13 26 9M10 27C14 23 22 23 26 27M10 9C10 18 26 18 26 27M26 9C26 18 10 18 10 27" stroke="#38BDF8" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="12.5" y1="13.5" x2="23.5" y2="13.5" stroke="#10B981" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="14" y1="18" x2="22" y2="18" stroke="#F59E0B" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="12.5" y1="22.5" x2="23.5" y2="22.5" stroke="#F43F5E" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 data-i18n="brandTitle">KodonKripto</h1>
+          <p data-i18n="brandSubtitle">Biyokimyasal DNA Veri Depolama & Dizileme Hata Kurtarma Stüdyosu</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="control-group">
+          <label for="presetSelect" class="sr-only" data-i18n="presetLabel">Arşiv Örneği</label>
+          <select id="presetSelect" class="select-input" aria-label="Archival Preset"></select>
+        </div>
+
+        <button id="btnCustomInput" class="btn btn-secondary" type="button" data-i18n="btnCustomInput">Özel Metin / Yükle</button>
+
+        <div class="export-dropdown" id="exportDropdown">
+          <button id="btnExportMenu" class="btn btn-primary" type="button" aria-haspopup="true" aria-expanded="false">
+            <span data-i18n="btnExport">Dışa Aktar</span>
+            <span class="caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="dropdown-menu" id="exportMenu" role="menu">
+            <button type="button" class="dropdown-item" id="btnExportFasta" role="menuitem" data-i18n="exportFasta">Oligo Havuzu (.fasta)</button>
+            <button type="button" class="dropdown-item" id="btnExportCsv" role="menuitem" data-i18n="exportCsv">Oligo QC Tablosu (.csv)</button>
+            <button type="button" class="dropdown-item" id="btnExportJson" role="menuitem" data-i18n="exportJson">Tam Kodek Raporu (.json)</button>
+          </div>
+        </div>
+
+        <button id="btnLangToggle" class="btn btn-lang" type="button" title="Switch to English">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Preset Banner + Codec Mode Architecture Toolbar -->
+    <section class="card toolbar-card" aria-label="Codec Architecture Controls">
+      <div class="toolbar-row">
+        <div class="mode-block">
+          <span class="micro-label" data-i18n="codecModeLabel">Kodlama Mimarisi</span>
+          <div class="segmented-control" role="tablist">
+            <button id="btnModeKodon" class="seg-btn active" type="button" role="tab" aria-selected="true" data-i18n="modeKodonKripto">KodonKripto (Homopolimer-Yok + Parite)</button>
+            <button id="btnModeNaive" class="seg-btn" type="button" role="tab" aria-selected="false" data-i18n="modeNaive2Bit">Saf 2-Bit Kodlama (Kontrolsüz)</button>
+          </div>
+        </div>
+
+        <div class="redundancy-block" id="redundancyWrap">
+          <div class="slider-header">
+            <label for="sliderRedundancy" class="micro-label" data-i18n="redundancyLabel">XOR Parite Yedekliliği</label>
+            <span class="mono-val" id="valRedundancy">35%</span>
+          </div>
+          <input type="range" id="sliderRedundancy" min="0" max="100" step="5" value="35" class="range-input">
+          <span class="micro-hint" id="redundancyHint"></span>
+        </div>
+
+        <div class="pool-pills">
+          <div class="pill">
+            <span class="pill-label" data-i18n="statOligos">Oligo</span>
+            <strong class="pill-val mono-num" id="pillOligos">—</strong>
+          </div>
+          <div class="pill">
+            <span class="pill-label" data-i18n="statBases">Toplam Baz</span>
+            <strong class="pill-val mono-num" id="pillBases">—</strong>
+          </div>
+          <div class="pill">
+            <span class="pill-label" data-i18n="statParity">Parite</span>
+            <strong class="pill-val mono-num" id="pillParity">—</strong>
+          </div>
+          <div class="pill">
+            <span class="pill-label" data-i18n="statEstCost">Dizi Sentezi</span>
+            <strong class="pill-val mono-num" id="pillCost">—</strong>
+          </div>
+        </div>
+      </div>
+      <p class="preset-desc" id="presetDescription"></p>
+    </section>
+
+    <!-- 4 Crisp KPI Instrument Cards -->
+    <section class="kpi-grid" aria-label="Biochemical & Channel Key Metrics">
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label" data-i18n="kpiHomopolymerTitle">Maks. Homopolimer Uzunluğu</span>
+          <span class="status-badge" id="badgeHomopolymer">—</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiHomopolymerVal">—</div>
+        <div class="kpi-sub" data-i18n="kpiHomopolymerSub">Hedef: ≤ 3 nt (İdeal: 1 nt)</div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label" data-i18n="kpiGcTitle">Havuz GC% & Sentez QC Geçişi</span>
+          <span class="status-badge" id="badgeGc">—</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiGcVal">—</div>
+        <div class="kpi-sub" data-i18n="kpiGcSub">Biyokimyasal güvenli bant: %40–%60</div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label" data-i18n="kpiDensityTitle">Net Bilgi Yoğunluğu</span>
+          <span class="status-badge" id="badgeDensity">—</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiDensityVal">—</div>
+        <div class="density-bar-wrap">
+          <div class="density-bar-fill" id="densityBarFill"></div>
+        </div>
+        <div class="kpi-sub" data-i18n="kpiDensitySub">Shannon üst sınırı: 2.00 bit/nt</div>
+      </article>
+
+      <article class="card kpi-card">
+        <div class="kpi-top">
+          <span class="kpi-label" data-i18n="kpiRecoveryTitle">Kanal Veri Kurtarma</span>
+          <span class="status-badge" id="badgeRecovery">—</span>
+        </div>
+        <div class="kpi-value mono-num" id="kpiRecoveryVal">—</div>
+        <div class="kpi-sub mono-num" id="kpiRecoverySub">BER: 0.00000</div>
+      </article>
+    </section>
+
+    <!-- Primary Dark Sequencing Flow-Cell & Oligo Pool Stage -->
+    <section class="card stage-card">
+      <div class="stage-header">
+        <div>
+          <h2 class="section-title" data-i18n="flowcellTitle">Dizileme Akış Hücresi & Oligo Havuzu Monitörü</h2>
+          <p class="section-sub" data-i18n="flowcellSubtitle">Her şerit sentezlenmiş 64-nt DNA oligosudur. İncelemek için üzerine gelin, manuel zincir kaybı (dropout) enjekte etmek için tıklayın.</p>
+        </div>
+        <div class="stage-controls">
+          <button id="btnClearManual" class="btn btn-warning-ghost hidden" type="button" data-i18n="btnClearManual">Manuel Kayıpları Temizle</button>
+          <button id="btnToggleLaser" class="btn btn-secondary-sm" type="button" data-i18n="btnPauseScan">Lazeri Duraklat</button>
+        </div>
+      </div>
+
+      <div class="canvas-stage-wrap">
+        <canvas id="flowcellCanvas" aria-label="Sequencing Flow-Cell Oligo Visualization"></canvas>
+        <div id="flowcellTooltip" class="canvas-tooltip" role="tooltip"></div>
+      </div>
+
+      <div class="stage-legend">
+        <span class="legend-item"><i class="dot dot-a"></i><span data-i18n="legendA">A (Adenin)</span></span>
+        <span class="legend-item"><i class="dot dot-c"></i><span data-i18n="legendC">C (Sitozin)</span></span>
+        <span class="legend-item"><i class="dot dot-g"></i><span data-i18n="legendG">G (Guanin)</span></span>
+        <span class="legend-item"><i class="dot dot-t"></i><span data-i18n="legendT">T (Timin)</span></span>
+        <span class="legend-sep"></span>
+        <span class="legend-item"><i class="dot dot-parity"></i><span data-i18n="legendParityOk">XOR Parite Kurtardı</span></span>
+        <span class="legend-item"><i class="dot dot-err"></i><span data-i18n="legendError">Hata / Kayıp</span></span>
+        <span class="legend-item"><i class="dot dot-manual"></i><span data-i18n="legendManual">Manuel Knockout</span></span>
+      </div>
+    </section>
+
+    <!-- Channel Simulator + Live Text Encode/Decode Split Workspace -->
+    <section class="workspace-grid">
+      <!-- Left: Sequencing & Aging Error Channel Controls -->
+      <article class="card channel-card">
+        <div class="card-head">
+          <h2 class="section-title" data-i18n="channelTitle">Dizileme & Yaşlanma Hata Kanalı</h2>
+          <p class="section-sub" data-i18n="channelSubtitle">Platform gürültü profilini seçin veya hata parametrelerini anlık ayarlayın.</p>
+        </div>
+
+        <div class="channel-presets" role="group" aria-label="Sequencing Platform Presets">
+          <button type="button" class="chip-btn" data-channel="ideal" data-i18n="presetIdeal">İdeal (Hatasız)</button>
+          <button type="button" class="chip-btn active" data-channel="illumina" data-i18n="presetIllumina">Illumina SBS</button>
+          <button type="button" class="chip-btn" data-channel="nanopore" data-i18n="presetNanopore">Oxford Nanopore R10</button>
+          <button type="button" class="chip-btn" data-channel="archive1000" data-i18n="presetArchive">1000-Yıl Depürinasyon</button>
+        </div>
+
+        <div class="slider-stack">
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="sliderSub" data-i18n="sliderSub">Baz Yer Değiştirme (Sub)</label>
+              <span class="mono-val" id="valSub">0.30%</span>
+            </div>
+            <input type="range" id="sliderSub" min="0" max="8" step="0.05" value="0.30" class="range-input">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="sliderIndel" data-i18n="sliderIndel">Ekleme / Silme (Indel)</label>
+              <span class="mono-val" id="valIndel">0.05%</span>
+            </div>
+            <input type="range" id="sliderIndel" min="0" max="6" step="0.05" value="0.05" class="range-input">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="sliderDropout" data-i18n="sliderDropout">Zincir Kaybı (Dropout)</label>
+              <span class="mono-val" id="valDropout">2.0%</span>
+            </div>
+            <input type="range" id="sliderDropout" min="0" max="45" step="0.5" value="2.0" class="range-input">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-header">
+              <label for="sliderCoverage" data-i18n="sliderCoverage">Okuma Derinliği (Coverage)</label>
+              <span class="mono-val" id="valCoverage">6×</span>
+            </div>
+            <input type="range" id="sliderCoverage" min="1" max="12" step="1" value="6" class="range-input">
+          </div>
+        </div>
+
+        <div class="channel-footer">
+          <button id="btnRunSim" class="btn btn-primary btn-full" type="button" data-i18n="btnRunSim">Yeni Kanal Simülasyonu Çalıştır</button>
+          <div class="seed-meta">
+            <span data-i18n="simSeedLabel">Kanal Tohumu</span>: <code id="valSeed">#0042</code>
+          </div>
+        </div>
+      </article>
+
+      <!-- Right: Live Source Text ↔ Recovered Decoded Diff -->
+      <article class="card codec-io-card">
+        <div class="io-split">
+          <div class="io-pane">
+            <div class="io-head">
+              <label for="liveInputText" class="section-title-sm" data-i18n="editorTitle">Canlı Arşiv Metni (UTF-8 Kaynak)</label>
+              <span class="byte-counter mono-num" id="byteCounter">0 bayt UTF-8</span>
+            </div>
+            <textarea id="liveInputText" class="payload-textarea" rows="5" spellcheck="false"></textarea>
+          </div>
+
+          <div class="io-pane">
+            <div class="io-head">
+              <span class="section-title-sm" data-i18n="decodedTitle">Dizileme Sonrası Kurtarılan Çıktı</span>
+              <div class="diff-legend">
+                <span class="dl-item"><i class="dl-swatch dl-match"></i><span data-i18n="diffLegendMatch">Doğru</span></span>
+                <span class="dl-item"><i class="dl-swatch dl-err"></i><span data-i18n="diffLegendError">Bozuk</span></span>
+                <span class="dl-item"><i class="dl-swatch dl-lost"></i><span data-i18n="diffLegendLost">Kayıp</span></span>
+              </div>
+            </div>
+            <div id="decodedDiffOutput" class="decoded-output" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="recovery-strip">
+          <div class="rec-metric">
+            <span class="rec-label" data-i18n="statMatchedBytes">Doğru Bayt</span>
+            <strong class="mono-num" id="recMatchedBytes">—</strong>
+          </div>
+          <div class="rec-metric">
+            <span class="rec-label" data-i18n="statBitErrors">Hatalı Bit</span>
+            <strong class="mono-num" id="recBitErrors">—</strong>
+          </div>
+          <div class="rec-metric">
+            <span class="rec-label" data-i18n="statParityRescued">Parite Kurtardı</span>
+            <strong class="mono-num text-teal" id="recParityRescued">—</strong>
+          </div>
+          <div class="rec-metric">
+            <span class="rec-label" data-i18n="statLostOligos">Kayıp Oligo</span>
+            <strong class="mono-num text-crimson" id="recLostOligos">—</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Synchronized 2-Panel Analytical QC Canvas -->
+    <section class="card qc-card">
+      <div class="stage-header">
+        <div>
+          <h2 class="section-title" data-i18n="qcSectionTitle">Biyokimyasal Sentez QC & Hata Tolerans Analizi</h2>
+          <p class="section-sub" data-i18n="qcSectionSubtitle">KodonKripto dönen tabanlı kodlama ile kontrolsüz Saf 2-Bit kodlamanın karşılaştırmalı analizi.</p>
+        </div>
+      </div>
+      <div class="canvas-stage-wrap qc-canvas-wrap">
+        <canvas id="qcCanvas" aria-label="GC Distribution and Coverage Recovery Curve"></canvas>
+        <div id="qcTooltip" class="canvas-tooltip" role="tooltip"></div>
+      </div>
+    </section>
+
+    <!-- Interactive Oligo Pool Auditor Table -->
+    <section class="card table-card">
+      <div class="card-head">
+        <h2 class="section-title" data-i18n="tableTitle">Sentez Oligo Havuzu Denetçisi</h2>
+        <p class="section-sub" data-i18n="tableSubtitle">Paket yapısı: [5' İndeks 6nt] + [Veri Yükü 48nt] + [GC Denge 4nt] + [CRC-8 6nt] = 64 nt. Tıklayarak manuel zincir kaybı test edebilirsiniz.</p>
+      </div>
+      <div class="table-scroll">
+        <table class="oligo-table">
+          <thead>
+            <tr>
+              <th data-i18n="tableColId">Oligo ID</th>
+              <th data-i18n="tableColRole">Tip</th>
+              <th data-i18n="tableColSeq">Sentez Dizisi (5' → 3')</th>
+              <th class="num" data-i18n="tableColGc">GC%</th>
+              <th class="num" data-i18n="tableColRun">Maks. Run</th>
+              <th data-i18n="tableColQc">QC</th>
+              <th data-i18n="tableColChannel">Kanal Durumu</th>
+            </tr>
+          </thead>
+          <tbody id="oligoTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Scientific Methodology & Literature References -->
+    <section class="card methodology-card">
+      <div class="card-head">
+        <h2 class="section-title" data-i18n="methodTitle">Bilimsel Metodoloji & Referanslar</h2>
+        <p class="section-sub" data-i18n="methodSubtitle">Sentetik biyoloji sentezi, dönen üçlü kodlama ve fountain parite kurtarma kuramı.</p>
+      </div>
+
+      <div class="method-grid" id="methodGrid"></div>
+
+      <div class="refs-box">
+        <h3 class="refs-title" data-i18n="refsTitle">Temel Literatür Referansları</h3>
+        <ol class="refs-list">
+          <li>Church, G. M., Gao, Y., &amp; Kosuri, S. (2012). Next-Generation Digital Information Storage in DNA. <em>Science</em>, 337(6102), 1628.</li>
+          <li>Goldman, N., Bertone, P., Chen, S., Dessimoz, C., LeProust, E. M., Sipos, B., &amp; Birney, E. (2013). Towards practical, high-capacity, low-maintenance information storage in synthesized DNA. <em>Nature</em>, 494(7435), 77–80.</li>
+          <li>Erlich, Y., &amp; Zielinski, D. (2017). DNA Fountain enables a robust and efficient storage architecture. <em>Science</em>, 355(6328), 950–954.</li>
+          <li>Organick, L., Ang, S. D., Chen, Y.-J., Lopez, R., Yekhanin, S., Makarychev, K., Racz, M. Z., Kamath, G., Gopalan, P., Nguyen, B., Takahashi, C. N., Newman, S., Parker, H.-Y., Rashtchian, C., Stewart, K., Gupta, G., Carlson, R., Mulligan, J., Carmean, D., Seelig, G., Ceze, L., &amp; Strauss, K. (2018). Random access in large-scale DNA data storage. <em>Nature Biotechnology</em>, 36(3), 242–248.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <span data-i18n="footerNote">KodonKripto — Açık Kaynak Hesaplamalı Biyoloji & DNA Depolama Laboratuvarı</span>
+      <a href="https://github.com/sefayilmaz-bio/kodonkripto" target="_blank" rel="noopener noreferrer">github.com/sefayilmaz-bio/kodonkripto</a>
+    </div>
+  </footer>
+
+  <!-- Custom Input / Upload Modal -->
+  <div class="modal-backdrop hidden" id="customModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modalTitle" data-i18n="modalTitle">Özel Arşiv Verisi Gir / Dosya Yükle</h3>
+        <button type="button" class="modal-close" id="btnModalClose" aria-label="Close">×</button>
+      </div>
+      <p class="modal-desc" data-i18n="modalDesc">UTF-8 metin, JSON biyobanka kaydı veya FASTA başlığı yapıştırın (1–1024 bayt).</p>
+
+      <div class="file-row">
+        <label for="modalFileInput" class="file-label" data-i18n="modalFileLabel">Veya .txt / .json / .fasta dosyası seçin:</label>
+        <input type="file" id="modalFileInput" accept=".txt,.json,.fasta,.fa,.csv,.md">
+      </div>
+
+      <textarea id="modalTextarea" class="payload-textarea modal-textarea" rows="7" spellcheck="false"></textarea>
+      <div class="modal-meta-row">
+        <span id="modalByteCount" class="mono-num">0 / 1024 B</span>
+        <span id="modalError" class="modal-error"></span>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="btnModalCancel" data-i18n="modalCancel">İptal</button>
+        <button type="button" class="btn btn-primary" id="btnModalApply" data-i18n="modalApply">DNA Havuzuna Kodla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
